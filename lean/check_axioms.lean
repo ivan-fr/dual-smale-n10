@@ -1,0 +1,29 @@
+import DualSmaleN10
+
+#print axioms DualSmaleN10.laguerre_polar_outside_closedUnitDisk
+#print axioms DualSmaleN10.grace_walsh_szego_unitDisk
+#print axioms DualSmaleN10.grace_walsh_szego_disk
+#print axioms DualSmaleN10.grace_walsh_szego_closedDisk
+#print axioms DualSmaleN10.dualSmaleQuotient_at_one
+#print axioms DualSmaleN10.exact_p1_deg10_integer_identity
+#print axioms DualSmaleN10.exact_G10_integer_identity
+#print axioms DualSmaleN10.exact_H10_2_integer_identity
+#print axioms DualSmaleN10.exact_qj_deg10_zpoly_identity
+#print axioms DualSmaleN10.exact_Qdiag_deg10_integer_identity
+#print axioms DualSmaleN10.elemSym_mul_prod_inv
+#print axioms DualSmaleN10.inv_q2_multiaffine_repr
+#print axioms DualSmaleN10.exact_inv_q2_u_factorization
+#print axioms DualSmaleN10.inversion_gws_q2_deg10
+#print axioms DualSmaleN10.stage1d2_thm2_deg10
+#print axioms DualSmaleN10.universal_local_quadratic_lower_bound
+#print axioms DualSmaleN10.stage0_H10_2_local_ball
+#print axioms DualSmaleN10.re_dir_mul_le_norm
+#print axioms DualSmaleN10.convex_combo_re_le_max
+#print axioms DualSmaleN10.weighted_combo_re_le_max
+#print axioms DualSmaleN10.polar_reciprocal_norm_bounds
+#print axioms DualSmaleN10.reciprocal_linearization_identity
+#print axioms DualSmaleN10.reciprocal_linearization_lower_bound
+#print axioms DualSmaleN10.sym_multiset_binary_split_cover
+#print axioms DualSmaleN10.mccormick_bilinear_lb
+#print axioms DualSmaleN10.polar_sector_in_disk_sound
+#print axioms DualSmaleN10.safe_qbox_max_modulus_gws_sound

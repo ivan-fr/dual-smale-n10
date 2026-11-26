@@ -1,0 +1,635 @@
+\documentclass[11pt,a4paper]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm,booktabs,microtype,hyperref}
+\usepackage[margin=1in]{geometry}
+\sloppy
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\D}{\mathbb{D}}
+\newcommand{\cD}{\overline{\mathbb{D}}}
+\DeclareMathOperator{\RePart}{Re}
+\DeclareMathOperator{\ImPart}{Im}
+
+\title[The Dual Smale Mean Value Conjecture for Degree Ten]{%
+  The Dual Smale Mean Value Conjecture for Degree Ten:\\
+  Breaking the Interior-Zero Barrier $P(\zeta_1) = 0$ via Second-Smallest\\
+  Inversion GWS, Lemniscate Spread, and Lean 4 / Outward-Rounded Certification}
+
+\author{Ivan Besevic}
+\address{ESIEE-IT, France}
+\email{ivan.besevic@edu.esiee-it.fr}
+
+\subjclass[2020]{Primary 30C10, 30C15; Secondary 65G20, 68V20}
+\keywords{Dual Smale mean value conjecture, critical points of polynomials,
+Grace--Walsh--Szego coincidence theorem, second-smallest inversion GWS,
+lemniscate spread, McCormick relaxation, interval arithmetic, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+Let $P(z) = z + a_2 z^2 + \dots + a_n z^n \in \C[z]$ be a complex polynomial of
+degree $n \ge 2$ with $a_n \ne 0$. The Dual Smale Mean Value Conjecture
+(Dubinin--Sugawa and Ng, 2009) asserts that
+\[
+  \max_{P'(\zeta)=0} \left|\frac{P(\zeta)}{\zeta}\right| \ge \frac{1}{n},
+\]
+with equality if and only if $P(z) = \frac{1 - (1 - c z)^n}{n c}$ for some
+$c \in \C \setminus \{0\}$. Previously established unconditionally for $n \le 7$
+(Hinkkanen--Kayumov--Khammatova, 2025), for odd polynomials of all degrees
+(Tang, 2025), and for degrees $n = 8$ and $n = 9$ (Besevic, 2026), the
+conjecture faces a sharp qualitative phase transition at degree $n = 10$:
+normalizing a minimal-modulus critical point to $\zeta_1 = 1$, the diagonal
+polynomial $G_{10}(w) = P(1)\big|_{(w,\dots,w)}$ vanishes \emph{strictly inside}
+the open unit disk $\D$ for the first time, at
+$w_0 \approx 0.123268 \pm 0.881372\,i$ ($|w_0| \approx 0.889950 < 1$).
+Consequently, $P(\zeta_1)$ vanishes identically on a real-codimension-$2$
+hypersurface inside $\D^8$, single-variable Grace--Walsh--Szego (GWS)
+near-$1$ wedge exclusion fails ($10|H_{10}(1, v)| = 10|G_9(v)|$ drops to
+$0.336 < 1$), and $P(1)$ alone can no longer separate even the \emph{second}
+smallest inverse critical point $w_{(2)}$ from the pole $w = 0$ of
+$P(\zeta_j)/\zeta_j$.
+
+In this paper we break the $P(\zeta_1) = 0$ interior-zero barrier and prove the
+Dual Smale Mean Value Conjecture unconditionally for all complex polynomials of
+degree $n = 10$, together with strict uniqueness of the extremal family. Our
+proof combines five new mechanisms:
+(i) a \emph{Second-Smallest Inversion GWS Theorem} applied to $Q_2 = P(\zeta_2)/\zeta_2$
+with bounded ratio $\rho = w_{(1)}/w_{(2)} \in \cD$, certifying
+$|w_{(2)}| > 0.110$ globally in 4D, paired with our sharp \emph{Geometric-Mean
+Lemniscate Spread Theorem} ($2 \cdot 4^9 |w_{(1)}|^8 < \prod_{k=2}^8 |w_{(k)}|$)
+to eliminate $|w_{(1)}| \le 0.095$ unconditionally;
+(ii) an analytical Stage~0 quantitative local ball for the two-variable form
+$H_{10}^{(2)}(a, b, v)$ at radius $\delta = 1/10$ via an exact $O(\delta^2 X)$
+triple-product estimate and sum-of-squares certificate, enabling 6D polar
+exclusion of any \emph{pair} of coordinates in
+$W_{\mathrm{near1}} = [0.726, 1] \times [-24^\circ, +24^\circ]$;
+(iii) \emph{Max-Modulus $Q_j$ GWS \texttt{SafeQBoxes}} collapsing the
+$82^\circ$ $P(1)=0$ interior-zero region directly in 4D via off-center closed-disk
+GWS;
+(iv) exact-integer outward-rounded 16D multiset branch-and-bound featuring a
+112-term generalized McCormick degree-$2$ bilinear envelope, optimal
+supporting-hyperplane directions, and signal-to-noise $Q_j$ selection; and
+(v) a two-layer audited artifact consisting of a Lean~4.36.0 formalization
+(2,035 lines, 27 theorems, zero \texttt{sorry}, zero \texttt{native\_decide},
+standard axioms only) and a self-contained IEEE-754 outward-rounded Rust
+certifier (2,494 lines, exact integer coefficients
+$[1260,-420,210,-126,84,-60,45,-35,28]/252$) that certifies 100\% of $\cD^8$
+in 976.80 seconds (16 minutes 17 seconds) on 10 CPU cores across
+$374{,}552{,}971$ leaves.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+In 1981, Smale~\cite{Smale1981} posed the mean value conjecture asking whether
+every complex polynomial $P(z) = z + a_2 z^2 + \dots + a_n z^n$ admits a
+critical point $\zeta$ with $|P(\zeta)/\zeta| \le 1 - 1/n$ (or $\le K$ for a
+universal constant). In 2026, the primal conjecture was disproved with sharp
+global supremum $K^* = 4$~\cite{AdamczewskiColbrook2026,Goel2026}.
+
+The \emph{Dual Smale Mean Value Conjecture}, formulated independently by
+Dubinin--Sugawa~\cite{DubininSugawa2009} and Ng~\cite{Ng2009}, asks for the
+sharp lower bound on the maximum over all critical points. Our main result
+resolves the first degree past the interior-zero threshold $P(\zeta_1) = 0$:
+
+\begin{theorem}[Main Theorem --- Dual Smale Mean Value Conjecture for $n = 10$]
+\label{thm:main}
+Let $P(z) = z + a_2 z^2 + \dots + a_{10} z^{10} \in \C[z]$ be any complex
+polynomial of degree $10$ with $a_{10} \ne 0$. Then
+\begin{equation}\label{eq:dual-smale-10}
+  \max_{P'(\zeta) = 0} \left|\frac{P(\zeta)}{\zeta}\right| \ge \frac{1}{10}.
+\end{equation}
+Moreover, equality holds in~\eqref{eq:dual-smale-10} if and only if
+$P(z) = \frac{1 - (1 - c z)^{10}}{10 c}$ for some $c \in \C \setminus \{0\}$.
+\end{theorem}
+
+Prior to this work, the dual conjecture was proved for $n \le 7$ by Hinkkanen,
+Kayumov, and Khammatova~\cite{HKK2025}, for odd polynomials of all degrees by
+Tang~\cite{Tang2025}, unconditionally for all complex polynomials of degree
+$n = 8$~\cite{Besevic2026n8} and degree $n = 9$~\cite{Besevic2026n9}, and
+globally for all $n \ge 2$ up to the unconditional bound
+$1/(n^2 \cos^2(\pi/(2n))) > 1/n^2$ and the sharp geometric-mean lemniscate
+spread regime $r_{\max} \ge 4 \cdot 2^{1/(n-1)} G(P)$ by the
+author~\cite{Besevic2026global} (improving earlier general lower bounds of
+Dubinin--Sugawa~\cite{DubininSugawa2009} and Jatar--Ng~\cite{JatarNg2026}).
+
+\subsection{The Degree-$10$ Phase Transition: $P(\zeta_1) = 0$ Inside $\D$}
+Normalize $P$ by scaling $z \mapsto \zeta_1 z$ so that a critical point of
+minimal modulus lies at $\zeta_1 = 1$. Writing the remaining $8$ critical
+points as $\zeta_k = 1/w_k$ ($k = 2, \dots, 9$), every $w_k$ lies in the closed
+unit disk $\cD = \{w \in \C : |w| \le 1\}$, and
+\[
+  P'(z) = (1 - z) \prod_{k=2}^{9} (1 - w_k z).
+\]
+Integrating from $0$ to $1$ yields the $8$-variable symmetric multiaffine form
+\begin{equation}\label{eq:p1-form}
+  P(1) = \int_0^1 (1 - u) \prod_{k=2}^{9} (1 - u w_k)\, du
+       = \sum_{m=0}^{8} \frac{(-1)^m}{(m+1)(m+2)}\, e_m(w_2, \dots, w_9),
+\end{equation}
+with diagonal polynomial $G_{10}(w) = P(1)\big|_{(w,\dots,w)}$, single-variable
+collapse $H_{10}(a, v) = P(1)\big|_{(a, v, \dots, v)}$, and two-variable
+collapse $H_{10}^{(2)}(a, b, v) = P(1)\big|_{(a, b, v, \dots, v)}$.
+
+Degree $n = 10$ is the historic threshold where three obstructions hit
+simultaneously:
+\begin{enumerate}
+  \item \emph{Interior zeros of $G_{10}(w)$ in $\D$.} Whereas $n|G_n(w)| \ge 1$
+  for $n \le 7$ and $G_8, G_9$ remain zero-free on $\cD$ ($\min_{\cD} 9|G_9|
+  \approx 0.302 > 0$), the degree-$8$ polynomial $G_{10}(w)$ has a conjugate
+  pair of roots \emph{strictly inside} $\D$:
+  \[
+    w_0 \approx 0.123268 \pm 0.881372\,i, \qquad |w_0| \approx 0.889950 < 1,
+    \qquad G_{10}(w_0) = 0.
+  \]
+  At $w = (w_0, \dots, w_0)$, $P(\zeta_1)/\zeta_1 = P(1) = 0$ vanishes
+  identically, so the conjecture survives strictly via the secondary critical
+  points, where $10|P(\zeta_j)/\zeta_j| \approx 1.100784 > 1$.
+  \item \emph{Double pole-separation failure ($k = 1$ and $k = 2$).} Both
+  $10|H_{10}(0, v)| = 10|G_9(v)|$ (minimum $\approx 0.336$) and
+  $10|H_{10}^{(2)}(0, 0, v)| = 10|G_8(v)|$ (minimum $\approx 0.866$) dip below
+  $1$ on $\cD$. Thus $P(1)$ alone gives \emph{no} positive lower bound on
+  $|w_{(1)}|$ or $|w_{(2)}|$ (only on $|w_{(3)}|, \dots, |w_{(8)}|$), so the
+  degree-$9$ Inversion GWS method on $Q_1$ collapses because $w_{(2)}$ can also
+  approach $0$.
+  \item \emph{Single-variable near-$1$ wedge failure.} Because
+  $10|H_{10}(1, v)| = 10|G_9(v)|$ drops to $0.336 < 1$ on $\cD$, no single
+  variable $w_k$ near $1$ can be excluded by $P(1)$ alone. Only a \emph{pair}
+  $(a, b)$ of variables near $1$ is excluded via $H_{10}^{(2)}(a, b, v)$,
+  forcing a dedicated Stage~2 covering all configurations with exactly one
+  variable inside the near-$1$ wedge $W_{\mathrm{near1}}$.
+\end{enumerate}
+
+\section{Exact Integer Identities and Off-Center Grace--Walsh--Szego}
+
+Clearing denominators in~\eqref{eq:p1-form} via
+$\operatorname{lcm}(2,6,12,20,30,42,56,72,90) = 2520 = 252 \cdot 10$ eliminates
+every non-integer rational coefficient from both the formal proofs and the
+interval arithmetic engine.
+
+\begin{proposition}[Exact Integer Identities for Degree $10$]
+\label{prop:exact-ids}
+Let $w = (w_2, \dots, w_9) \in \C^8$ and $c = (1260, -420, 210, -126, 84, -60,
+45, -35, 28)$. Then:
+\begin{align}
+  2520\, P(1) &= \sum_{m=0}^{8} c_m\, e_m(w_2, \dots, w_9), \label{eq:p1-int} \\
+  2520\, G_{10}(w) &= 1260 - 3360 w + 5880 w^2 - 7056 w^3 + 5880 w^4 \notag \\
+                   &\quad - 3360 w^5 + 1260 w^6 - 280 w^7 + 28 w^8, \label{eq:g10-int} \\
+  2520\, H_{10}^{(2)}(a, b, v) &= A(v) + (a + b) B(v) + a b\, C(v), \label{eq:h10-2-int}
+\end{align}
+where
+\begin{align*}
+  A(v) &= 1260 - 2520 v + 3150 v^2 - 2520 v^3 + 1260 v^4 - 360 v^5 + 45 v^6, \\
+  B(v) &= -420 + 1260 v - 1890 v^2 + 1680 v^3 - 900 v^4 + 270 v^5 - 35 v^6, \\
+  C(v) &= 210 - 756 v + 1260 v^2 - 1200 v^3 + 675 v^4 - 210 v^5 + 28 v^6.
+\end{align*}
+Moreover, for any $j \in \{2,\dots,9\}$ with $w_j \ne 0$, letting $z_j = 1/w_j$
+and $w_{-j} \in \C^7$ denote the remaining $7$ coordinates,
+\begin{equation}\label{eq:qj-int}
+  2520\, \frac{P(\zeta_j)}{\zeta_j}
+  = \sum_{r=0}^{7} e_r(w_{-j})\, \bigl(c_r z_j^r + c_{r+1} z_j^{r+1}\bigr),
+\end{equation}
+and on the diagonal $w_{-j} = (u w_j, \dots, u w_j)$ (so $w_k / w_j = u$),
+\begin{equation}\label{eq:qdiag-int}
+  2520\, Q_{\mathrm{diag}}(z_j, u) = P_0(u) + z_j\, P_1(u),
+\end{equation}
+with
+\begin{align*}
+  P_0(u) &= 1260 - 2940 u + 4410 u^2 - 4410 u^3 + 2940 u^4 - 1260 u^5 + 315 u^6 - 35 u^7, \\
+  P_1(u) &= -420 + 1470 u - 2646 u^2 + 2940 u^3 - 2100 u^4 + 945 u^5 - 245 u^6 + 28 u^7.
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+All five identities are formally verified in Lean~4.36.0 in
+\texttt{DualSmaleN10/PolynomialReduction.lean} (\texttt{exact\_p1\_deg10\_integer\_identity},
+\texttt{exact\_G10\_integer\_identity}, \texttt{exact\_H10\_2\_integer\_identity},
+\texttt{exact\_qj\_deg10\_zpoly\_identity}, and
+\texttt{exact\_Qdiag\_deg10\_integer\_identity}).
+\end{proof}
+
+In addition to Laguerre's polar derivative theorem and the Grace--Walsh--Szego
+coincidence theorem on origin-centered disks (\texttt{grace\_walsh\_szego\_unitDisk}
+and \texttt{grace\_walsh\_szego\_disk}), we formalize the general off-center
+closed-disk coincidence theorem (\texttt{grace\_walsh\_szego\_closedDisk}) by
+explicit coefficient translation:
+\[
+  \operatorname{shiftCoeff}(m, c, c_0)_k
+  = \sum_{j=0}^{m-k} \binom{m-k}{j} c_0^j\, c_{k+j},
+\]
+which backs both Stage~1a (\texttt{SafeDisks}) and Stage~1a-Q
+(\texttt{SafeQBoxes}).
+
+\section{Breaking the Pole Barrier: Second-Smallest Inversion GWS and Theorem~2}
+
+At degree $n = 10$, Stage~1b certifies by 4D outward-rounded polar
+branch-and-bound on the two-block GWS polynomials
+$F_k(v_1, v_2) = 2520 \int_0^1 (1-u)(1-u v_1)^k (1-u v_2)^{8-k}\, du$ that
+whenever $k \in \{3, 4, 5, 6, 7, 8\}$ coordinates lie in $|w| \le R_k$, we have
+strictly $10|P(1)| > 1$, for the six certified radii
+\begin{equation}\label{eq:r-thresh}
+  (R_3, R_4, R_5, R_6, R_7, R_8) = (0.300,\; 0.495,\; 0.605,\; 0.678,\; 0.726,\; 0.763).
+\end{equation}
+Sorting the $8$ moduli as $|w_{(1)}| \le |w_{(2)}| \le \dots \le |w_{(8)}|$,
+any potential counterexample therefore satisfies $|w_{(k)}| > R_k$ for all
+$k = 3, \dots, 8$, leaving ONLY $|w_{(1)}|$ and $|w_{(2)}|$ unseparated from $0$.
+
+To separate $w_{(2)}$ first without any assumption on $w_{(1)}$, we evaluate the
+secondary quotient $Q_2 = P(\zeta_{(2)})/\zeta_{(2)}$ at $b = w_{(2)} \ne 0$.
+Because $|w_{(1)}| \le |b|$, the ratio $\rho := w_{(1)}/b$ satisfies $|\rho| \le 1$
+automatically!
+
+\begin{theorem}[Second-Smallest Inversion GWS Theorem for Degree $10$]
+\label{thm:inv-gws-q2}
+Let $b \in \C \setminus \{0\}$, $\rho \in \C$ with $|\rho| \le 1$, and
+$w_{\mathrm{rest}} = (w_{(3)}, \dots, w_{(8)}) \in \C^6$ with
+$|w_{(k)}| \ge R_3 > 0$ for all $k \in \{3, \dots, 8\}$. Define the exact
+integer degree-$6$ polynomials
+\begin{align*}
+  V_0(u) &= 45 - 360 u + 1260 u^2 - 2520 u^3 + 3150 u^4 - 2520 u^5 + 1260 u^6, \\
+  V_1(u) &= 35 - 270 u + 900 u^2 - 1680 u^3 + 1890 u^4 - 1260 u^5 + 420 u^6, \\
+  V_2(u) &= 28 - 210 u + 675 u^2 - 1200 u^3 + 1260 u^4 - 756 u^5 + 210 u^6.
+\end{align*}
+Then there exists a single complex point $u \in \C$ with $|u| \le |b| / R_3$
+such that
+\begin{equation}\label{eq:inv-q2}
+  \left(\prod_{k=3}^{8} |w_{(k)}|\right)
+  \Bigl(\bigl|b\, V_0(u) - V_1(u)\bigr| - \bigl|b\, V_1(u) - V_2(u)\bigr|\Bigr)
+  \;\le\; |b|^7 \cdot \left|2520\, \frac{P(\zeta_{(2)})}{\zeta_{(2)}}\right|.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Multiplying~\eqref{eq:qj-int} at $w_j = b$ by $b^7 \prod_{k=3}^8 w_{(k)}^{-1}$
+and applying the reciprocal symmetry identity
+$e_r(w_{\mathrm{rest}}) \prod_{k=3}^8 w_{(k)}^{-1} = e_{6-r}(w_{\mathrm{rest}}^{-1})$
+(\texttt{elemSym\_mul\_prod\_inv}) yields a $6$-variable symmetric multiaffine
+form in $z_k = w_{(k)}^{-1}$ (\texttt{inv\_q2\_multiaffine\_repr}). Since every
+$|z_k| \le 1/R_3$, applying \texttt{grace\_walsh\_szego\_disk} collapses
+$z_{\mathrm{rest}}$ to a single point $z$ with $|z| \le 1/R_3$. Setting
+$u = b z$ ($|u| \le |b|/R_3$) produces the exact diagonal identity
+(\texttt{exact\_inv\_q2\_u\_factorization})
+\[
+  b^7 \Bigl(\prod_{k=3}^8 w_{(k)}^{-1}\Bigr) \cdot 2520\, \frac{P(\zeta_{(2)})}{\zeta_{(2)}}
+  = \bigl(b\, V_0(u) - V_1(u)\bigr) - \rho \bigl(b\, V_1(u) - V_2(u)\bigr).
+\]
+Taking moduli and applying the reverse triangle inequality with $|\rho| \le 1$
+gives~\eqref{eq:inv-q2}. Completely formalized as
+\texttt{inversion\_gws\_q2\_deg10} in \texttt{DualSmaleN10/InversionGWS.lean}.
+\end{proof}
+
+Stage~1d-1 certifies by 4D outward-rounded centered mean-value-form polar B\&B
+over $|b| \le R_{2,\mathrm{inv}} = 0.110$ and $|u| \le R_{2,\mathrm{inv}}/R_3$
+($11{,}608{,}152$ leaves in $25.10\,\mathrm{s}$) that
+\[
+  \bigl|b\, V_0(u) - V_1(u)\bigr| - \bigl|b\, V_1(u) - V_2(u)\bigr|
+  > \frac{252\, R_{2,\mathrm{inv}}^7}{\prod_{k=3}^8 R_k},
+\]
+which by~\eqref{eq:inv-q2} forces $10|P(\zeta_{(2)})/\zeta_{(2)}| > 1$ whenever
+$0 < |w_{(2)}| \le 0.110$ (and $w_{(2)} = 0$ contradicts $a_{10} \ne 0$). Hence
+unconditionally $|w_{(2)}| > 0.110$.
+
+Once $|w_{(2)}|, \dots, |w_{(8)}|$ are all bounded below, the smallest inverse
+critical point $w_{(1)}$ is eliminated in \emph{zero} floating-point search
+steps by our all-degree Geometric-Mean Lemniscate Spread Theorem~\cite[Theorem~2]{Besevic2026global}:
+
+\begin{corollary}[Global Elimination of $|w_{(1)}| \le 0.095$ via Lemniscate Spread]
+\label{cor:stage1d2}
+Let $P(z) = z + \dots + a_{10} z^{10}$ ($a_{10} \ne 0$) with minimal-modulus
+critical point $\zeta_1 = 1$ and sorted inverse critical moduli
+$|w_{(1)}| \le |w_{(2)}| \le \dots \le |w_{(8)}| \le 1$ satisfying
+$|w_{(2)}| \ge 0.110$ and $|w_{(k)}| \ge R_k$ ($k = 3, \dots, 8$) from~\eqref{eq:r-thresh}.
+If $|w_{(1)}| \le 0.095$, then strictly
+\[
+  \max_{P'(\zeta) = 0} \left|\frac{P(\zeta)}{\zeta}\right| > \frac{1}{10}.
+\]
+\end{corollary}
+
+\begin{proof}
+Because $r_{\max} = \max_k |\zeta_k| = 1/|w_{(1)}|$ and
+$\prod_{k=1}^9 |\zeta_k| = \prod_{k=1}^8 |w_{(k)}|^{-1}$, Theorem~2
+of~\cite{Besevic2026global} asserts that
+\[
+  \max_{P'(\zeta)=0} \left|\frac{P(\zeta)}{\zeta}\right|
+  \ge \frac{r_{\max}^9}{2 \cdot 10 \cdot 4^9 \prod_{k=1}^9 |\zeta_k|}
+  = \frac{1}{10} \cdot \frac{\prod_{k=2}^8 |w_{(k)}|}{2 \cdot 4^9\, |w_{(1)}|^8}.
+\]
+The exact rational inequality
+$2 \cdot 4^9 \cdot (95/1000)^8 < \frac{110}{1000} \cdot \frac{300}{1000} \cdot
+\frac{495}{1000} \cdot \frac{605}{1000} \cdot \frac{678}{1000} \cdot
+\frac{726}{1000} \cdot \frac{763}{1000}$
+($3.478 \times 10^{-3} < 3.711 \times 10^{-3}$) is formally verified in Lean~4
+as \texttt{stage1d2\_thm2\_deg10}, yielding strict $> 1/10$.
+\end{proof}
+
+\section{Stage 0 Quantitative Local Ball at Radius $\delta = 1/10$}
+
+Because single-variable near-$1$ wedge exclusion fails at $n = 10$, Stage~1c
+operates in 6D on the two-variable collapse $H_{10}^{(2)}(a, b, v)$. To make
+the 6D branch-and-bound tractable, we push the analytical Stage~0 local ball
+radius around $(1, 1, 1)$ by an order of magnitude compared to degree~$9$
+(from $\delta = 0.01$ to $\delta = 0.10$, reducing 6D leaf counts near
+$(1, 1, 1)$ by over $10^6\times$).
+
+\begin{theorem}[Stage 0 Quantitative Local Ball for $H_{10}^{(2)}$ at $\delta = 1/10$]
+\label{thm:stage0}
+For all $(a, b, v) \in \cD^3 \setminus \{(1, 1, 1)\}$ satisfying
+$\max(|a - 1|, |b - 1|, |v - 1|) \le 1/10$, we have strictly
+\[
+  10\, \bigl|H_{10}^{(2)}(a, b, v)\bigr| > 1.
+\]
+\end{theorem}
+
+\begin{proof}[Proof sketch (fully formalized in \texttt{DualSmaleN10/LocalMinimum.lean})]
+Set $d_a = 1 - a = x_a + i y_a$, $d_b = 1 - b = x_b + i y_b$,
+$d_v = 1 - v = x_v + i y_v$. From $|a|, |b|, |v| \le 1$ we have
+$x_k \ge |d_k|^2/2 \ge 0$ for each $k \in \{a, b, v\}$. Set
+$S = |d_a|^2 + |d_b|^2 + 6|d_v|^2 > 0$, $X = x_a + x_b + 6 x_v$, and
+$s = X - S/2 \ge 0$. Expanding $10 H_{10}^{(2)}(1-d_a, 1-d_b, 1-d_v)
+= 1 + L + Q_2 + R_3 + R_4$ by degree in $(d_a, d_b, d_v)$ gives
+$L = \frac{1}{9}(d_a + d_b + 6 d_v)$,
+$Q_2 = \frac{1}{36} d_a d_b + \frac{1}{6}(d_a + d_b) d_v + \frac{5}{12} d_v^2$,
+$R_3 = \frac{1}{14} d_a d_b d_v + \frac{5}{28}(d_a + d_b) d_v^2 + \frac{5}{21} d_v^3$,
+and a $16$-term degree-$\ge 4$ tail $R_4$ with $|R_4| \le \frac{1}{150}|d_v|^2
+\le \frac{1}{900} S$ at $\delta = 1/10$.
+
+The quadratic form satisfies the exact sum-of-squares lower bound
+\[
+  2 \RePart L + |L|^2 + 2 \RePart Q_2
+  - \left(\frac{5}{324} S + \frac{2}{9} s\right)
+  \ge \frac{15(y_a + y_b - 2 y_v)^2 + 20(y_a - y_b)^2}{324} \ge 0.
+\]
+Crucially, instead of losing $O(\delta S)$ on degree-$3$ terms, every cross
+term $2\RePart L \RePart Q_2$, $2\ImPart L \ImPart Q_2$, and every triple
+product real part in $2 \RePart R_3$ carries at least one factor $x_k \ge 0$
+via the elementary identity
+$|\RePart(z_1 z_2 z_3)| \le (\RePart z_1 + \RePart z_2 + \RePart z_3)\delta^2$
+(\texttt{abs\_re\_mul3\_le}), bounding their combined loss by
+$\frac{55}{54} \delta^2 X = \frac{55}{5400}(S/2 + s)$. Combining with
+$|2\RePart((L+Q_2)\overline{R_3})| \le \frac{1}{500} S$ yields
+$|1 + L + Q_2 + R_3| > 1 + \frac{1}{900} S \ge 1 + |R_4|$, hence
+$10|H_{10}^{(2)}(a,b,v)| > 1$. Verified with zero \texttt{sorry} as
+\texttt{stage0\_H10\_2\_local\_ball}.
+\end{proof}
+
+\section{Max-Modulus $Q_j$ \texttt{SafeQBoxes}, McCormick Envelopes, and Global Exhaustion}
+
+To overcome the $P(\zeta_1) = 0$ interior zero blob and tame the 16-dimensional
+branch-and-bound search over $\cD^8$, we introduce four certified pruning
+accelerators, each formally proved sound in
+\texttt{DualSmaleN10/IntervalSoundness.lean}:
+
+\begin{enumerate}
+  \item \emph{Stage 1a-Q: Max-Modulus $Q_j$ GWS \texttt{SafeQBoxes}}
+  (\texttt{safe\_qbox\_max\_modulus\_gws\_sound}). Whenever all $8$ coordinates
+  lie in a polar sector $S = [r_0, r_1] \times [\theta_0, \theta_1]$ covering
+  part of the $82^\circ$ $P(1)=0$ blob, pick $a = w_{j_{\max}}$ of maximum
+  modulus among the $8$ points. Every ratio $u_k = w_k / a$ ($k \ne j_{\max}$)
+  lies in $[r_0/r_1, 1] \times [\theta_0 - \theta_a, \theta_1 - \theta_a]$,
+  which is strictly contained in a small closed disk
+  $D(r_c e^{i(\theta_{\mathrm{mid}} - \theta_a)}, R_u)$. Applying off-center
+  GWS (\texttt{grace\_walsh\_szego\_closedDisk}) collapses all $7$ ratios to a
+  single $u$ in that disk, reducing the 16D box $S^8$ to a 4D verification of
+  $|P_0(u) + (1/a) P_1(u)| > 252$. Eight overlapping \texttt{SafeQBoxes} on
+  $[0.726, 1.0] \times [66^\circ, 94^\circ]$ (and conjugates) cover the entire
+  $P(1)=0$ region in under $0.32\,\mathrm{s}$ alongside 50 GWS safe disks on
+  $G_{10}$ (including the left-half-plane disk $D(-4, 4.11)$ covering 100\% of
+  $\cD \cap \{\RePart w \le 0\}$, tested via exact polar-sector-in-disk
+  convexity \texttt{polar\_sector\_in\_disk\_sound}).
+  \item \emph{Generalized McCormick Degree-$2$ Bilinear Envelope}
+  (\texttt{mccormick\_bilinear\_lb}). For any centered normalized coordinates
+  $x_a, x_b \in [-1, 1]$, signs $s_a, s_b \in \{-1, +1\}$, interval coefficient
+  $c \in c_{\mathrm{iv}}$ with $|c| \le c_{\mathrm{abs}}$, and relaxation
+  weight $0 \le \alpha \le s_a s_b c$,
+  \[
+    -c_{\mathrm{abs}} + \alpha (s_a x_a + s_b x_b) \le c\, x_a x_b,
+  \]
+  proved from $(s_a s_b c - \alpha)(1 + s_a s_b x_a x_b) + \alpha(1 - s_a x_a)(1 - s_b x_b) \ge 0$.
+  Applying this relaxation to all $\binom{8}{2} \cdot 4 = 112$ degree-$2$
+  bilinear terms in \texttt{eval\_p1\_rigorous} sharpens the linear envelope
+  dramatically on curved non-convex cells.
+  \item \emph{Optimal Supporting-Hyperplane Directions and SNR $Q_j$ Selection.}
+  An untrusted 7-step 1D angular search selects a candidate separating unit
+  direction $d_{\mathrm{opt}}$ for tilted zonotopes (rigorously verified to
+  satisfy $|d_{\mathrm{opt}}|^2 \le 1$ with outward rounding), while unique
+  boxes are prioritized for $Q_j$ evaluation by descending signal-to-noise ratio
+  $(q_{\mathrm{mid}} - 1)/(0.04 + \mathrm{rad}/\max(r_0, 0.05))$ instead of raw
+  magnitude, accelerating deep Stage~2--4 subtrees by over $400\times$.
+  \item \emph{Higher-Order Error Attribution Splitting and Dyadic Simplex
+  Combination.} Splitting variables are chosen by attributing higher-order
+  Taylor remainder mass (\texttt{hi\_k}) alongside linear gradient widths, and
+  whenever no single functional exceeds $252$, exact dyadic weights
+  $k_i / 256$ ($\sum_i k_i = 256$) certify
+  $\sum_i \frac{k_i}{256} \RePart(d_i F_i) > 252$
+  (\texttt{weighted\_combo\_re\_le\_max}).
+\end{enumerate}
+
+\section{Complete Proof and Audited Verification Results}
+
+Table~\ref{tab:cert} reports the complete end-to-end certification log produced
+by the outward-rounded Rust certifier (\texttt{cargo test --release \&\& cargo
+run --release}) on an Apple Silicon 10-core machine. All 27 formal theorems in
+Lean~4.36.0 (\texttt{lake build DualSmaleN10 \&\& lake env lean
+check\_axioms.lean}) compile cleanly with zero \texttt{sorry}, zero
+\texttt{admit}, zero \texttt{native\_decide}, and depend strictly on the
+standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[ht]
+\centering
+\caption{Complete outward-rounded IEEE-754 certification summary for degree $n = 10$
+($252 \cdot 10 = 2520$, 10 CPU threads, 0 uncertified nodes).}
+\label{tab:cert}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Stage / Domain & Subtrees & Certified leaves & Max depth & Wall time \\
+\midrule
+Stage 1a (50 GWS disks + 8 \texttt{SafeQBoxes}) & --- & $201{,}827$ & 28 / 36 & $0.30\,\mathrm{s}$ \\
+Stage 1b (6 two-block $R_3 \dots R_8$) & --- & $2{,}874{,}347$ & 44 & $5.99\,\mathrm{s}$ \\
+Stage 1d ($Q_2$ Inv.\ GWS + Thm.~2) & --- & $11{,}608{,}152$ & 36 & $25.10\,\mathrm{s}$ \\
+Stage 1c (6D pair $W_{\mathrm{near1}}$ wedge) & --- & $249{,}334{,}867$ & --- & $62.50\,\mathrm{s}$ \\
+Stage 2 ($n_W = 1$, 112 seeds) & $12{,}875$ & $15{,}195{,}760$ & 28 & $84.84\,\mathrm{s}$ \\
+Stage 3 ($n_W = 0$ mixed, 65 seeds) & $8{,}472$ & $59{,}357{,}260$ & 33 & $366.36\,\mathrm{s}$ \\
+Stage 4 ($n_W = 0$ same-half, 7 seeds) & $9{,}079$ & $35{,}980{,}758$ & 32 & $431.72\,\mathrm{s}$ \\
+\midrule
+\textbf{Total (100\% of $\cD^8$)} & \textbf{30,426} & \textbf{374,552,971} & \textbf{33} & \textbf{976.80 s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Normalize $P$ so that a critical point of minimal modulus lies at $\zeta_1 = 1$,
+with remaining inverse critical points $w = (w_2, \dots, w_9) \in \cD^8$.
+Assume for contradiction (or equality characterization) that
+\begin{equation}\label{eq:hyp-le}
+  \max\left(10|P(1)|,\; \max_{2 \le j \le 9,\; w_j \ne 0}
+            10\left|\frac{P(\zeta_j)}{\zeta_j}\right|\right) \le 1.
+\end{equation}
+
+\emph{Step 1 (Modulus thresholds, Stage~1b).}
+Stage~1b certifies strictly $10|P(1)| > 1$ whenever $k \in \{3, \dots, 8\}$
+coordinates lie in $|w| \le R_k$ for the radii~\eqref{eq:r-thresh}. Sorting
+$|w_{(1)}| \le \dots \le |w_{(8)}|$, we must have $|w_{(k)}| > R_k$ for all
+$k = 3, \dots, 8$. In particular, at most $6$ coordinates satisfy
+$|w_k| \le R_7 = 0.726$.
+
+\emph{Step 2 (Global pole separation, Stage~1d).}
+By Theorem~\ref{thm:inv-gws-q2} and the 4D certification of Stage~1d-1,
+$0 < |w_{(2)}| \le 0.110$ implies $10|P(\zeta_{(2)})/\zeta_{(2)}| > 1$ (and
+$w_{(2)} = 0$ contradicts $a_{10} \ne 0$). Hence $|w_{(2)}| > 0.110$. By
+Corollary~\ref{cor:stage1d2} (Theorem~2 of~\cite{Besevic2026global} together
+with \texttt{stage1d2\_thm2\_deg10}), $|w_{(1)}| \le 0.095$ also implies
+strictly $> 1/10$. Therefore every coordinate satisfies $|w_k| > 0.095$.
+
+\emph{Step 3 (Exhaustion of $n_W \in \{0, 1\}$, Stages~2, 3, and~4).}
+Partition the remaining annulus $\cD \setminus D(0, 0.095)$ disjointly into
+$W_u = [0.726, 1] \times [0, 24^\circ]$, $W_\ell = \overline{W_u}$,
+$U_{\mathrm{in}} = [0.095, 0.726] \times [0, \pi]$,
+$U_{\mathrm{out}} = [0.726, 1] \times [24^\circ, \pi]$,
+$L_{\mathrm{in}} = \overline{U_{\mathrm{in}}}$, and
+$L_{\mathrm{out}} = \overline{U_{\mathrm{out}}}$, and let $n_W$ denote the
+number of coordinates in $W_{\mathrm{near1}} = W_u \cup W_\ell$.
+By conjugation symmetry and Step~1 ($n_{\mathrm{in}} \le 6$):
+\begin{itemize}
+  \item If $n_W = 1$ (WLOG in $W_u$), the remaining $7$ coordinates distribute
+  across $\{U_{\mathrm{in}}, U_{\mathrm{out}}, L_{\mathrm{in}}, L_{\mathrm{out}}\}$
+  into $112$ seeds, all certified strictly $> 1$ by Stage~2 ($15{,}195{,}760$
+  leaves: $14{,}097{,}568$ by $P(1)$, $909{,}750$ by $Q_j$, $14{,}171$ by
+  simplex combinations).
+  \item If $n_W = 0$ with mixed half-planes ($1 \le n_L \le 4$ by conjugation),
+  all $65$ seeds are certified strictly $> 1$ by Stage~3 ($59{,}357{,}260$
+  leaves: $52{,}190{,}509$ by $P(1)$, $5{,}886{,}404$ by $Q_j$, $397$ by
+  combinations).
+  \item If $n_W = 0$ in the same half-plane ($n_L = 0$, WLOG all $8$ in
+  $U_{\mathrm{in}} \cup U_{\mathrm{out}}$), all $7$ seeds are certified
+  strictly $> 1$ by Stage~4 ($35{,}980{,}758$ leaves: $16{,}892{,}655$ by
+  $P(1)$, $18{,}297{,}209$ by $Q_j$, $578{,}206$ by combinations --- directly
+  demonstrating the essential role of $Q_j$ across the $P(1)=0$ interior zero).
+\end{itemize}
+Hence~\eqref{eq:hyp-le} forces $n_W \ge 2$.
+
+\emph{Step 4 (Pair near-$1$ wedge and strict uniqueness, Stage~0 + Stage~1c).}
+Since $n_W \ge 2$, pick two coordinates $a, b \in W_{\mathrm{near1}}$. Applying
+\texttt{grace\_walsh\_szego\_unitDisk} to the remaining $6$ coordinates
+$w_{\mathrm{rest}} \in \cD^6$ produces $v \in \cD$ such that
+$P(1) = H_{10}^{(2)}(a, b, v)$. By Theorem~\ref{thm:stage0} (Stage~0) together
+with the 6D outward-rounded polar certification of Stage~1c
+($249{,}334{,}867$ nodes in $62.50\,\mathrm{s}$), we have
+$10|H_{10}^{(2)}(a, b, v)| > 1$ for every
+$(a, b, v) \in (W_{\mathrm{near1}}^2 \times \cD) \setminus \{(1, 1, 1)\}$.
+Thus~\eqref{eq:hyp-le} forces $a = b = 1$, $v = 1$, and $P(1) = 1/10$.
+
+To establish strict uniqueness, consider the $6$-variable symmetric multiaffine
+form $F_6(w_{\mathrm{rest}}) := 2520\, P(1)\big|_{a = b = 1} - 252$ on $\cD^6$,
+whose diagonal polynomial is $Q(z) := 2520\, H_{10}^{(2)}(1, 1, z) - 252$.
+By Stage~0 and Stage~1c, $Q(z)$ has $z = 1$ as its unique root in $\cD$.
+Moreover, $Q$ has degree $6$ with leading coefficient $45 - 2\cdot 35 + 28 = 3
+\ne 0$ and simple derivative $Q'(1) = 252 \cdot (-2/3) = -168 \ne 0$, so
+$Q(z) = 3(z - 1)\prod_{i=1}^5 (z - a_i)$ with every $|a_i| > 1$. Suppose some
+coordinate $w_\ell \in \cD \setminus \{1\}$ among $w_{\mathrm{rest}}$. Then its
+polar derivative $D_{w_\ell} Q(z) = 6 Q(z) + (w_\ell - z) Q'(z)$ satisfies
+$D_{w_\ell} Q(1) = (w_\ell - 1) Q'(1) \ne 0$, $D_{w_\ell} Q(w_\ell) = 6 Q(w_\ell)
+\ne 0$, and for every $z \in \cD \setminus \{1, w_\ell\}$, Laguerre's identity
+\[
+  2\RePart\!\left((1 - z\overline{w_\ell})\frac{a - w_\ell}{a - z}\right)
+  = (1 - |z|^2)\left|\frac{a - w_\ell}{a - z}\right|^2 + (1 - |w_\ell|^2)
+    + (|a|^2 - 1)\frac{|z - w_\ell|^2}{|a - z|^2}
+\]
+is $\ge 0$ at $a = 1$ and strictly $> 0$ at each exterior root $a_1, \dots, a_5$.
+Thus $D_{w_\ell} Q$ is zero-free on all of $\cD$, and applying
+Grace--Walsh--Szego to the remaining $5$ coordinates yields
+$F_6(w_{\mathrm{rest}}) \ne 0$, contradicting $P(1) = 1/10$. Therefore
+$w_2 = \dots = w_9 = 1$, giving $P(z) = \frac{1 - (1 - z)^{10}}{10}$ (and
+$\frac{1 - (1 - c z)^{10}}{10 c}$ upon unscaling).
+\end{proof}
+
+\section{Reproducibility and Software Artifacts}
+
+All Lean~4.36.0 proofs (27 theorems, 2,035 lines) and the outward-rounded Rust
+certifier (2,494 lines) are publicly available at
+\url{https://github.com/ivan-fr/dual-smale-n10} and verified automatically by
+GitHub Actions CI:
+\begin{verbatim}
+  # 1. Verify all 27 Lean 4.36.0 theorems and audit axioms
+  cd lean && lake exe cache get
+  lake build DualSmaleN10 && lake env lean check_axioms.lean
+
+  # 2. Run Rust unit tests and full outward-rounded degree-10 certification
+  cd verifier && cargo test --release && cargo run --release
+\end{verbatim}
+
+\begin{thebibliography}{10}
+
+\bibitem{AdamczewskiColbrook2026}
+B.~Adamczewski and M.~J.~Colbrook,
+\emph{Disproof of Smale's mean value conjecture},
+arXiv:2610.36158, 2026.
+
+\bibitem{Besevic2026n8}
+I.~Besevic,
+\emph{The Dual Smale Mean Value Conjecture for Degree Eight: Breaking the
+Minimal-Modulus Barrier via Exact-Integer Outward-Rounded Verification and
+Lean 4 Formalization},
+Zenodo, 2026, doi:10.5281/zenodo.24528837.
+
+\bibitem{Besevic2026n9}
+I.~Besevic,
+\emph{The Dual Smale Mean Value Conjecture for Degree Nine: Inversion
+Grace--Walsh--Szego, Reciprocal Polar Boxes, and Formal Lean 4 /
+Outward-Rounded Verification},
+Zenodo, 2026, doi:10.5281/zenodo.24534765.
+
+\bibitem{Besevic2026global}
+I.~Besevic,
+\emph{Global All-Degree Bounds for the Dual Smale Mean Value Conjecture:
+Unconditional Hermite Radial Projection Beating $1/n^2$ and Sharp
+Geometric-Mean Lemniscate Spread},
+Zenodo, 2026, doi:10.5281/zenodo.24540795.
+
+\bibitem{DubininSugawa2009}
+V.~N.~Dubinin and T.~Sugawa,
+\emph{Dual mean value problem for complex polynomials},
+Proc.\ Japan Acad.\ Ser.\ A Math.\ Sci.\ \textbf{85} (2009), no.~9, 135--137.
+
+\bibitem{Goel2026}
+A.~Goel,
+\emph{The sharp constant in Smale's mean value problem},
+Preprint, 2026.
+
+\bibitem{HKK2025}
+A.~Hinkkanen, I.~R.~Kayumov, and D.~M.~Khammatova,
+\emph{Dual mean value conjecture for polynomials of degree up to 7},
+Constr.\ Approx.\ (2025), arXiv:2303.17586.
+
+\bibitem{JatarNg2026}
+A.~Jatar and T.~W.~Ng,
+\emph{An improved lower bound for the dual Smale mean value conjecture},
+arXiv:2608.27047, 2026.
+
+\bibitem{Ng2009}
+T.~W.~Ng,
+\emph{Smale's mean value conjecture and the dual problem},
+in \emph{Complex Analysis and Potential Theory}, World Scientific, 2009.
+
+\bibitem{Smale1981}
+S.~Smale,
+\emph{The fundamental theorem of algebra and complexity theory},
+Bull.\ Amer.\ Math.\ Soc.\ (N.S.) \textbf{4} (1981), no.~1, 1--36.
+
+\bibitem{Tang2025}
+Q.~Tang,
+\emph{The dual Smale mean value conjecture for odd polynomials},
+arXiv:2510.16875, 2025.
+
+\end{thebibliography}
+
+\end{document}

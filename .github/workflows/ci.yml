@@ -1,0 +1,54 @@
+name: Verify Dual Smale Degree 10 Proof
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lean4-verification:
+    name: Lean 4.36.0 Formal Proof & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Fetch Mathlib cache & build DualSmaleN10
+        working-directory: lean
+        run: |
+          lake exe cache get || true
+          lake build DualSmaleN10
+      - name: Audit axioms (zero sorry, zero admit, zero native_decide)
+        working-directory: lean
+        run: |
+          ! grep -rnE '\b(sorry|admit|native_decide|axiom )\b' DualSmaleN10.lean DualSmaleN10/
+          lake env lean check_axioms.lean | tee axioms.log
+          ! grep -iE 'sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler' axioms.log
+
+  rust-certifier-unit-and-stage1:
+    name: Rust Outward-Rounded Certifier (Tests & Stage 1)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust unit tests & Stage 1 certification
+        working-directory: verifier
+        run: |
+          cargo test --release
+          cargo run --release -- --stage1-only
+
+  paper-pdf-build:
+    name: Build Pure-ASCII LaTeX Paper (Tectonic)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pure 7-bit ASCII LaTeX source
+        run: |
+          python3 -c "s=open('paper/Dual_Smale_Degree_Ten.tex','rb').read(); bad=[b for b in s if b>=128]; assert not bad, f'Non-ASCII bytes found: {len(bad)}'"
+      - uses: wtfjoke/setup-tectonic@v3
+      - name: Compile PDF with Tectonic
+        working-directory: paper
+        run: tectonic Dual_Smale_Degree_Ten.tex
