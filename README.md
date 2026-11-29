@@ -29,7 +29,7 @@ As a result:
 
 | Component | Artifact | Status |
 |---|---|---|
-| **Lean 4.36.0 Formal Proof** | `lean/DualSmaleN10/` (`2,035` lines, **27 theorems**) | **PASS** — `0 sorry`, `0 admit`, `0 native_decide`, `[propext, Classical.choice, Quot.sound]` only |
+| **Lean 4.36.0 Formal Proof** | `lean/DualSmaleN10/` (`30` audited theorems, incl. `n_mul_P1Form_shift` & `dual_smale_strict_local_minimum` connecting `universal_local_quadratic_lower_bound` directly to `P1Form`) | **PASS** — `0 sorry`, `0 admit`, `0 native_decide`, `[propext, Classical.choice, Quot.sound]` only |
 | **Rust Outward-Rounded Certifier** | `verifier/` (`2,494` lines, exact integer `[1260,-420,210,-126,84,-60,45,-35,28]/252`) | **PASS** — 3/3 unit tests, 100% of $\overline{\mathbb{D}}^8$ in **976.80 s** (`374,552,971` leaves, `0` uncertified) |
 | **Paper (Pure 7-bit ASCII LaTeX)** | `paper/Dual_Smale_Degree_Ten.tex` / `.pdf` | **PASS** — compiled cleanly with `tectonic` |
 

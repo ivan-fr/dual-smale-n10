@@ -16,6 +16,9 @@ import DualSmaleN10
 #print axioms DualSmaleN10.inversion_gws_q2_deg10
 #print axioms DualSmaleN10.stage1d2_thm2_deg10
 #print axioms DualSmaleN10.universal_local_quadratic_lower_bound
+#print axioms DualSmaleN10.n_mul_P1Form_shift
+#print axioms DualSmaleN10.dual_smale_strict_local_minimum
+#print axioms DualSmaleN10.dual_smale_strict_local_minimum_strict
 #print axioms DualSmaleN10.stage0_H10_2_local_ball
 #print axioms DualSmaleN10.re_dir_mul_le_norm
 #print axioms DualSmaleN10.convex_combo_re_le_max
